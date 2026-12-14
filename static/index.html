@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ember &amp; Oak Steakhouse — Order Menu</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Hero Header -->
+  <header class="customer-hero">
+    <div class="customer-hero-inner">
+      <div class="hero-top-row">
+        <div class="brand-lockup">
+          <div class="brand-crest" aria-hidden="true">🔥</div>
+          <div>
+            <h1 class="brand-title" id="brand-name">Ember &amp; Oak Steakhouse</h1>
+            <p class="brand-tagline" id="brand-tagline">Prime Cuts, Open-Flame Grill &amp; Classic Sides</p>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-outline-light btn-sm" id="btn-track-orders" style="display:none;">
+            📋 My Orders (<span id="my-orders-count">0</span>)
+          </button>
+          <button class="btn btn-primary btn-sm" id="btn-open-cart-top">
+            🛒 Cart (<span id="top-cart-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Table QR Banner & Order Mode Switcher -->
+      <div class="table-qr-banner">
+        <div id="qr-context-text">
+          <strong>Order Direct</strong> — Choose Dine-In, Pickup, or Delivery
+        </div>
+        <div class="mode-pills" role="tablist" aria-label="Order Mode">
+          <button class="mode-pill active" data-mode="dine_in">🍽️ Dine-In</button>
+          <button class="mode-pill" data-mode="pickup">🛍️ Pickup</button>
+          <button class="mode-pill" data-mode="delivery">🚗 Delivery</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sticky Search, Dietary Filters & Category Nav -->
+  <div class="menu-toolbar">
+    <div class="menu-toolbar-inner">
+      <div class="toolbar-search-row">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="menu-search" class="input" placeholder="Search steaks, burgers, sides, drinks..." />
+        </div>
+        <div class="filter-chips" id="dietary-filters">
+          <button class="chip active" data-tag="all">All</button>
+          <button class="chip" data-tag="Chef's Pick">★ Chef's Pick</button>
+          <button class="chip" data-tag="Gluten-Free">Gluten-Free</button>
+          <button class="chip" data-tag="Vegetarian">Vegetarian</button>
+          <button class="chip" data-tag="Spicy">🌶️ Spicy</button>
+        </div>
+      </div>
+      <nav class="cat-nav" id="category-nav" aria-label="Menu Categories"></nav>
+    </div>
+  </div>
+
+  <!-- Main Menu Area -->
+  <main class="customer-main">
+    <!-- Live Active Order Banner -->
+    <div id="active-order-strip" class="active-order-strip" style="display:none;">
+      <div>
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:700;">
+          Live Order Status
+        </div>
+        <div style="margin-top:4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong id="strip-order-num">EO-0101</strong>
+          <span id="strip-order-status" class="status-badge status-received">Received</span>
+          <span id="strip-order-meta" style="font-size:13px;color:var(--text-muted);"></span>
+        </div>
+      </div>
+      <button class="btn btn-dark btn-sm" id="btn-view-tracker">Track Live →</button>
+    </div>
+
+    <div id="menu-container">
+      <div class="empty-state">Loading steakhouse menu...</div>
+    </div>
+  </main>
+
+  <footer class="customer-footer">
+    <div>
+      <strong id="footer-brand">Ember &amp; Oak Steakhouse</strong>
+      <span id="footer-address" style="margin-left:8px;"></span>
+    </div>
+    <div>
+      <a href="/staff" style="color:var(--accent);font-weight:600;">Staff Portal (Kitchen &amp; Admin) →</a>
+    </div>
+  </footer>
+
+  <!-- Floating Mobile/Desktop Cart Bar -->
+  <div class="floating-cart-bar hidden" id="floating-cart-bar" role="button" tabindex="0">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="cart-count-pill" id="float-cart-count">0</span>
+      <span style="font-weight:600;">View Order &amp; Checkout</span>
+    </div>
+    <strong id="float-cart-total">$0.00</strong>
+  </div>
+
+  <!-- Dish Customization Modal -->
+  <div class="modal-backdrop hidden" id="dish-modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dish-modal-title">
+      <div class="modal-header">
+        <div>
+          <h3 id="dish-modal-title">Dish Name</h3>
+          <div id="dish-modal-subtitle" style="font-size:13px;color:var(--text-muted);margin-top:3px;"></div>
+        </div>
+        <button class="icon-close" id="dish-modal-close" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" id="dish-modal-body"></div>
+      <div class="modal-footer">
+        <div class="qty-stepper">
+          <button type="button" id="dish-qty-minus">−</button>
+          <span id="dish-qty-val">1</span>
+          <button type="button" id="dish-qty-plus">+</button>
+        </div>
+        <button class="btn btn-primary btn-lg" id="dish-add-btn" style="flex:1;">
+          Add to Order · <span id="dish-calc-price">$0.00</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cart & Checkout Drawer -->
+  <div class="drawer-backdrop hidden" id="cart-drawer-backdrop">
+    <div class="drawer" role="dialog" aria-modal="true" aria-label="Your Order">
+      <div class="modal-header">
+        <h3>Your Order</h3>
+        <button class="icon-close" id="cart-drawer-close" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" id="cart-drawer-body"></div>
+      <div class="modal-footer" id="cart-drawer-footer" style="flex-direction:column;align-items:stretch;"></div>
+    </div>
+  </div>
+
+  <!-- Live Order Tracker Modal -->
+  <div class="modal-backdrop hidden" id="tracker-modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tracker-title">
+      <div class="modal-header">
+        <div>
+          <h3 id="tracker-title">Order Tracker</h3>
+          <div id="tracker-subtitle" style="font-size:13px;color:var(--text-muted);">Live updates from our kitchen</div>
+        </div>
+        <button class="icon-close" id="tracker-modal-close" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" id="tracker-modal-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="tracker-order-more">Order More Items</button>
+        <button class="btn btn-dark" id="tracker-done-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/js/customer.js"></script>
+</body>
+</html>

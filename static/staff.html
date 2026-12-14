@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Portal — Ember &amp; Oak Steakhouse</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Staff Login Lock Screen -->
+  <div class="staff-auth-gate" id="staff-auth-gate">
+    <div class="staff-auth-card">
+      <div class="staff-auth-header">
+        <div class="brand-crest" aria-hidden="true">🔒</div>
+        <h1 id="auth-brand-name">Staff Portal Login</h1>
+        <p>Sign in to access Kitchen Display &amp; Admin Controls</p>
+      </div>
+
+      <div id="auth-alert" class="auth-alert auth-alert-error" style="display:none;"></div>
+
+      <form id="form-staff-login">
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" class="input" autocomplete="username" placeholder="admin" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" class="input" autocomplete="current-password" placeholder="Enter password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login-submit">
+          Sign In to Staff Portal
+        </button>
+      </form>
+
+      <div style="margin-top:16px;text-align:center;font-size:12.5px;color:var(--text-muted);">
+        <div>Auto-locks after 10 minutes of inactivity.</div>
+        <div style="margin-top:8px;">
+          <a href="/" style="color:var(--accent);font-weight:600;">← Back to Customer Menu</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="staff-layout" id="staff-app-shell" style="display:none;">
+    <!-- Sidebar Navigation -->
+    <aside class="staff-sidebar">
+      <div class="sidebar-brand">
+        <h1 id="staff-brand-name">Ember &amp; Oak</h1>
+        <span>Staff &amp; Kitchen Portal</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-tab="kds">
+          <span>🔥 Kitchen Display</span>
+          <span class="nav-badge" id="nav-kds-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="menu">
+          <span>🥩 Menu Builder</span>
+          <span class="nav-badge" id="nav-menu-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="tables">
+          <span>📱 Tables &amp; QR Codes</span>
+          <span class="nav-badge" id="nav-tables-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="stats">
+          <span>📊 Sales &amp; History</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <span>⚙️ Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/" target="_blank" class="btn btn-outline-light btn-sm btn-block">
+          ↗ Open Customer Menu
+        </a>
+        <div style="font-size:11.5px;color:var(--text-dark-muted);text-align:center;" id="sync-status">
+          ● Live Sync Active
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Staff Workspace -->
+    <div class="staff-main">
+      <header class="staff-topbar">
+        <h2 id="staff-page-title">Kitchen Display System</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="session-pill" id="session-status-pill" title="Logs out automatically after 10 minutes of inactivity">
+            👤 <strong id="session-username">admin</strong> · <span id="session-countdown">10:00</span>
+          </span>
+          <button class="btn btn-outline btn-sm" id="btn-sound-toggle">🔔 Chime: ON</button>
+          <button class="btn btn-dark btn-sm" id="btn-manual-refresh">↻ Refresh</button>
+          <button class="btn btn-outline btn-sm" id="btn-staff-logout" style="color:#b91c1c;">Sign Out</button>
+        </div>
+      </header>
+
+      <div class="staff-content">
+        <!-- ================= PANEL 1: KITCHEN DISPLAY (KDS) ================= -->
+        <section id="panel-kds" class="staff-panel">
+          <div class="kds-board-wrap">
+            <div class="kds-controls">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;" id="kds-status-filters">
+                <button class="chip active" data-kds-status="active">Active Queue</button>
+                <button class="chip" data-kds-status="received">Received</button>
+                <button class="chip" data-kds-status="preparing">Preparing</button>
+                <button class="chip" data-kds-status="ready">Ready</button>
+                <button class="chip" data-kds-status="completed">Completed</button>
+                <button class="chip" data-kds-status="all">All</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <select id="kds-mode-filter" class="select" style="width:auto;background:#2f2622;color:#fff;border-color:#4b3e37;">
+                  <option value="all">All Order Modes</option>
+                  <option value="dine_in">🍽️ Dine-In Only</option>
+                  <option value="pickup">🛍️ Pickup Only</option>
+                  <option value="delivery">🚗 Delivery Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="kds-grid" id="kds-grid">
+              <div class="empty-state" style="grid-column:1/-1;color:var(--text-dark-muted);">
+                Loading kitchen queue...
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= PANEL 2: MENU BUILDER ================= -->
+        <section id="panel-menu" class="staff-panel hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+              <div>
+                <h3 style="margin:0;">Categories</h3>
+                <p style="margin:3px 0 0;font-size:13px;color:var(--text-muted);">
+                  Define your own steakhouse sections or start from a blank menu.
+                </p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" id="btn-clear-menu">Start Blank Menu</button>
+                <button class="btn btn-outline btn-sm" id="btn-seed-menu">Load Steakhouse Sample</button>
+                <button class="btn btn-dark btn-sm" id="btn-add-category">+ Add Category</button>
+              </div>
+            </div>
+            <div id="admin-categories-list" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1;">
+                <input type="search" id="admin-menu-search" class="input" placeholder="Search dishes..." style="max-width:260px;" />
+                <select id="admin-menu-cat-filter" class="select" style="max-width:220px;">
+                  <option value="all">All Categories</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" id="btn-add-item">+ Add New Dish</button>
+            </div>
+
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Dish</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Customizations</th>
+                    <th>Available</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-items-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= PANEL 3: TABLES & QR CODES ================= -->
+        <section id="panel-tables" class="staff-panel hidden">
+          <div class="card no-print">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:260px;">
+                <h3 style="margin:0 0 6px;">Customer QR Code Base URL</h3>
+                <p style="margin:0 0 10px;font-size:13px;color:var(--text-muted);">
+                  Use your local Wi-Fi IP so guests' phones on the same network can scan the QR codes directly, or use localhost for testing on this computer.
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <input type="text" id="qr-base-url" class="input" style="max-width:340px;" placeholder="http://192.168.1.10:8080" />
+                  <button class="btn btn-outline btn-sm" id="btn-use-lan">Use LAN IP</button>
+                  <button class="btn btn-outline btn-sm" id="btn-use-local">Use Localhost</button>
+                  <button class="btn btn-dark btn-sm" id="btn-save-qr-url">Apply &amp; Save</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button class="btn btn-primary" id="btn-print-qrs">🖨️ Print Table QR Cards</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card no-print">
+            <h3 style="margin:0 0 12px;">Add Dining Table</h3>
+            <form id="form-add-table" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+              <div class="field" style="margin:0;flex:1;min-width:160px;">
+                <label for="new-table-label">Table Label *</label>
+                <input id="new-table-label" class="input" placeholder="e.g., Table 9, Patio 2, Booth A" required />
+              </div>
+              <div class="field" style="margin:0;width:110px;">
+                <label for="new-table-seats">Seats</label>
+                <input id="new-table-seats" type="number" min="1" max="30" value="4" class="input" />
+              </div>
+              <div class="field" style="margin:0;flex:1;min-width:150px;">
+                <label for="new-table-zone">Section / Zone</label>
+                <input id="new-table-zone" class="input" value="Main Dining" placeholder="Main Dining, Patio, Bar" />
+              </div>
+              <button type="submit" class="btn btn-dark">+ Add Table</button>
+            </form>
+          </div>
+
+          <div class="qr-grid" id="qr-grid"></div>
+        </section>
+
+        <!-- ================= PANEL 4: SALES & HISTORY ================= -->
+        <section id="panel-stats" class="staff-panel hidden">
+          <div class="kpi-grid" id="stats-kpi-grid"></div>
+
+          <div class="form-grid-2" style="margin-bottom:18px;">
+            <div class="card" style="margin:0;">
+              <h3 style="margin:0 0 14px;">Top-Selling Dishes</h3>
+              <div id="stats-top-items"></div>
+            </div>
+            <div class="card" style="margin:0;">
+              <h3 style="margin:0 0 14px;">Revenue by Order Mode</h3>
+              <div id="stats-mode-breakdown"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin:0 0 14px;">Recent Order History</h3>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Order #</th>
+                    <th>Time</th>
+                    <th>Mode / Table</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="stats-orders-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= PANEL 5: SETTINGS ================= -->
+        <section id="panel-settings" class="staff-panel hidden">
+          <div class="card" style="max-width:680px;">
+            <h3 style="margin:0 0 16px;">Steakhouse Profile &amp; Billing</h3>
+            <form id="form-settings">
+              <div class="field">
+                <label for="set-name">Restaurant Name</label>
+                <input id="set-name" class="input" required />
+              </div>
+              <div class="field">
+                <label for="set-tagline">Tagline / Subtitle</label>
+                <input id="set-tagline" class="input" />
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-address">Address</label>
+                  <input id="set-address" class="input" />
+                </div>
+                <div class="field">
+                  <label for="set-phone">Phone</label>
+                  <input id="set-phone" class="input" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-currency">Currency Symbol</label>
+                  <input id="set-currency" class="input" maxlength="4" />
+                </div>
+                <div class="field">
+                  <label for="set-tax">Tax Rate (%)</label>
+                  <input id="set-tax" type="number" step="0.1" min="0" max="50" class="input" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="set-delivery-fee">Delivery Fee</label>
+                  <input id="set-delivery-fee" type="number" step="0.25" min="0" class="input" />
+                </div>
+                <div class="field">
+                  <label for="set-base-url">Default QR Base URL</label>
+                  <input id="set-base-url" class="input" placeholder="Leave blank to auto-detect LAN IP" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Restaurant Settings</button>
+            </form>
+          </div>
+
+          <div class="card" style="max-width:680px;">
+            <h3 style="margin:0 0 6px;">Staff Portal Login Credentials</h3>
+            <p style="margin:0 0 16px;font-size:13px;color:var(--text-muted);">
+              Update the username and/or password used to unlock the Staff Portal. Sessions automatically expire after 10 minutes of inactivity.
+            </p>
+            <form id="form-staff-credentials">
+              <div class="field">
+                <label for="cred-username">Staff Username *</label>
+                <input id="cred-username" class="input" autocomplete="username" minlength="3" required />
+              </div>
+              <div class="field">
+                <label for="cred-current-pw">Current Password *</label>
+                <input id="cred-current-pw" type="password" class="input" autocomplete="current-password" placeholder="Enter current password to confirm changes" required />
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="cred-new-pw">New Password (leave blank to keep current)</label>
+                  <input id="cred-new-pw" type="password" class="input" autocomplete="new-password" minlength="6" placeholder="Min. 6 characters" />
+                </div>
+                <div class="field">
+                  <label for="cred-confirm-pw">Confirm New Password</label>
+                  <input id="cred-confirm-pw" type="password" class="input" autocomplete="new-password" placeholder="Re-enter new password" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-dark">Update Login Credentials</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dish Editor Modal (User-Defined Menu & Custom Option Groups) -->
+  <div class="modal-backdrop hidden" id="item-modal-backdrop">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+      <div class="modal-header">
+        <h3 id="item-modal-title">Add Menu Dish</h3>
+        <button class="icon-close" id="item-modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-item-editor">
+          <input type="hidden" id="edit-item-id" />
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-item-name">Dish Name *</label>
+              <input id="edit-item-name" class="input" placeholder="e.g., 16oz Bone-In Ribeye" required />
+            </div>
+            <div class="field">
+              <label for="edit-item-cat">Category *</label>
+              <select id="edit-item-cat" class="select" required></select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="edit-item-price">Base Price *</label>
+              <input id="edit-item-price" type="number" step="0.01" min="0" class="input" placeholder="38.00" required />
+            </div>
+            <div class="field">
+              <label>Flags &amp; Availability</label>
+              <div style="display:flex;gap:16px;align-items:center;padding-top:8px;">
+                <label style="display:flex;align-items:center;gap:6px;font-weight:500;">
+                  <input type="checkbox" id="edit-item-avail" checked /> In Stock
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:500;">
+                  <input type="checkbox" id="edit-item-featured" /> ★ Featured Signature
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="edit-item-desc">Description</label>
+            <textarea id="edit-item-desc" class="textarea" placeholder="Describe the cut, seasoning, and accompaniments..."></textarea>
+          </div>
+
+          <div class="field">
+            <label>Dietary &amp; Highlight Tags</label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0;" id="edit-dietary-boxes">
+              <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="Chef's Pick" /> ★ Chef's Pick</label>
+              <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="Gluten-Free" /> Gluten-Free</label>
+              <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="Vegetarian" /> Vegetarian</label>
+              <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="Spicy" /> 🌶️ Spicy</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Dish Photo (Optional — Upload or Paste URL)</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <input id="edit-item-img" class="input" placeholder="https://... or /static/uploads/..." style="flex:1;min-width:200px;" />
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                📷 Upload Photo
+                <input type="file" id="edit-item-file" accept="image/*" style="display:none;" />
+              </label>
+            </div>
+            <div id="edit-img-preview" style="margin-top:8px;"></div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <div>
+                <strong style="font-size:15px;">Customization Option Groups</strong>
+                <div style="font-size:12.5px;color:var(--text-muted);">Cook temperatures, cut sizes, sides, sauces &amp; add-ons</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-add-temp-preset">+ Steak Temp Preset</button>
+                <button type="button" class="btn btn-dark btn-sm" id="btn-add-opt-group">+ Custom Group</button>
+              </div>
+            </div>
+            <div id="edit-option-groups-list"></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="item-modal-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="item-modal-save">Save Dish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div class="modal-backdrop hidden" id="cat-modal-backdrop">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="cat-modal-title">Add Category</h3>
+        <button class="icon-close" id="cat-modal-close">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-cat-id" />
+        <div class="field">
+          <label for="edit-cat-name">Category Name *</label>
+          <input id="edit-cat-name" class="input" placeholder="e.g., Signature Steaks, Wine List" required />
+        </div>
+        <div class="field">
+          <label for="edit-cat-desc">Subtitle / Description</label>
+          <input id="edit-cat-desc" class="input" placeholder="Short description shown under the heading" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="cat-modal-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="cat-modal-save">Save Category</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/js/qrcode.js"></script>
+  <script src="/static/js/staff.js"></script>
+</body>
+</html>
